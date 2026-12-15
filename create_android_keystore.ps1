@@ -3,7 +3,7 @@ param(
     [string]$Alias              = "cubej1mqtt",
     [string]$CommonName         = "Cube J1 MQTT",
     [string]$OrganizationalUnit = "Personal",
-    [string]$Organization       = "nanamitm",
+    [string]$Organization       = "nanaka5437",
     [string]$Country            = "JP",
     [int]   $ValidityDays       = 10950   # 30 years
 )
