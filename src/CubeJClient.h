@@ -55,6 +55,7 @@ private:
     QNetworkRequest makeRequest(const QString &path) const;
     void setBusy(bool busy);
     void setLastError(const QString &message);
+    bool discardStaleReply(QNetworkReply *reply, quint64 revision);
     void handleJsonReply(QNetworkReply *reply, const char *signalName);
     void handleTextReply(QNetworkReply *reply, const QString &name);
     static QByteArray formEncode(const QVariantMap &values);

@@ -66,7 +66,10 @@ void CubeJClient::fetchStatus()
 {
     setBusy(true);
     QNetworkReply *reply = m_network.get(makeRequest(QStringLiteral("/status.json")));
-    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, revision = m_endpointRevision]() {
+        if (discardStaleReply(reply, revision)) {
+            return;
+        }
         handleJsonReply(reply, SIGNAL(statusReceived(QVariantMap)));
     });
 }
@@ -76,9 +79,7 @@ void CubeJClient::fetchConfig()
     setBusy(true);
     QNetworkReply *reply = m_network.get(makeRequest(QStringLiteral("/config.json")));
     connect(reply, &QNetworkReply::finished, this, [this, reply, revision = m_endpointRevision]() {
-        if (revision != m_endpointRevision) {
-            reply->deleteLater();
-            setBusy(false);
+        if (discardStaleReply(reply, revision)) {
             return;
         }
         handleJsonReply(reply, SIGNAL(configReceived(QVariantMap)));
@@ -89,7 +90,10 @@ void CubeJClient::fetchBridgeLog()
 {
     setBusy(true);
     QNetworkReply *reply = m_network.get(makeRequest(QStringLiteral("/mqtt_bridge.log")));
-    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, revision = m_endpointRevision]() {
+        if (discardStaleReply(reply, revision)) {
+            return;
+        }
         handleTextReply(reply, QStringLiteral("mqtt_bridge.log"));
     });
 }
@@ -98,7 +102,10 @@ void CubeJClient::fetchSerialLog()
 {
     setBusy(true);
     QNetworkReply *reply = m_network.get(makeRequest(QStringLiteral("/serial.log")));
-    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, revision = m_endpointRevision]() {
+        if (discardStaleReply(reply, revision)) {
+            return;
+        }
         handleTextReply(reply, QStringLiteral("serial.log"));
     });
 }
@@ -130,9 +137,7 @@ void CubeJClient::saveConfig(const QVariantMap &config)
     request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/x-www-form-urlencoded"));
     QNetworkReply *reply = m_network.post(request, formEncode(config));
     connect(reply, &QNetworkReply::finished, this, [this, reply, revision = m_endpointRevision]() {
-        if (revision != m_endpointRevision) {
-            reply->deleteLater();
-            setBusy(false);
+        if (discardStaleReply(reply, revision)) {
             return;
         }
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
@@ -181,6 +186,16 @@ void CubeJClient::setLastError(const QString &message)
     }
     m_lastError = message;
     emit lastErrorChanged();
+}
+
+bool CubeJClient::discardStaleReply(QNetworkReply *reply, quint64 revision)
+{
+    if (revision == m_endpointRevision) {
+        return false;
+    }
+    reply->deleteLater();
+    setBusy(false);
+    return true;
 }
 
 void CubeJClient::handleJsonReply(QNetworkReply *reply, const char *signalName)

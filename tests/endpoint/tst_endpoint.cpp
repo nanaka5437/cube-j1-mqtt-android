@@ -61,14 +61,14 @@ private slots:
 
     void lateReply_data()
     {
-        QTest::addColumn<bool>("save");
-        QTest::newRow("load") << false;
-        QTest::newRow("save") << true;
+        QTest::addColumn<QString>("request");
+        for (const char *name : {"load", "save", "status", "bridge log", "serial log"})
+            QTest::newRow(name) << QString::fromLatin1(name);
     }
 
     void lateReply()
     {
-        QFETCH(bool, save);
+        QFETCH(QString, request);
         QTcpServer server;
         QVERIFY(server.listen(QHostAddress::LocalHost));
         CubeJClient client;
@@ -76,8 +76,16 @@ private slots:
         client.setPort(server.serverPort());
         QSignalSpy configs(&client, &CubeJClient::configReceived);
         QSignalSpy commands(&client, &CubeJClient::commandSucceeded);
-        if (save)
+        QSignalSpy statuses(&client, &CubeJClient::statusReceived);
+        QSignalSpy logs(&client, &CubeJClient::logReceived);
+        if (request == "save")
             client.saveConfig({{"mqtt_host", "private.example"}});
+        else if (request == "status")
+            client.fetchStatus();
+        else if (request == "bridge log")
+            client.fetchBridgeLog();
+        else if (request == "serial log")
+            client.fetchSerialLog();
         else
             client.fetchConfig();
         QTRY_VERIFY(server.hasPendingConnections());
@@ -91,6 +99,8 @@ private slots:
         QCOMPARE(client.lastError(), "");
         QCOMPARE(configs.count(), 0);
         QCOMPARE(commands.count(), 0);
+        QCOMPARE(statuses.count(), 0);
+        QCOMPARE(logs.count(), 0);
     }
 };
 
