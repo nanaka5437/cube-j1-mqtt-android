@@ -27,10 +27,16 @@ int main(int argc, char **argv)
     discovery.onDeviceFound(second, "new", "192.0.2.11", 8080);
     const auto current = discovery.devices();
     discovery.onScanningChanged(first, false);
-    discovery.onDeviceLost(first, "192.0.2.11", 8080);
+    discovery.onDeviceLost(first, "new");
     discovery.onDeviceFound(first, "old", "192.0.2.10", 8080);
     if (current.size() != count + 1 || !discovery.scanning() || discovery.devices() != current) {
         std::fputs("Restarted discovery accepted the wrong callbacks\n", stderr);
+        return 1;
+    }
+
+    discovery.onDeviceLost(second, "new");
+    if (discovery.devices().size() != count) {
+        std::fputs("Lost device was not removed\n", stderr);
         return 1;
     }
     return 0;

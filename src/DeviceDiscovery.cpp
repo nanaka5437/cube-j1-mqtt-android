@@ -64,12 +64,12 @@ Java_net_nanami_cubej1mqtt_CubeDiscovery_nativeDeviceFound(JNIEnv *, jclass, jlo
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_net_nanami_cubej1mqtt_CubeDiscovery_nativeDeviceLost(JNIEnv *, jclass, jlong session, jstring host, jint port)
+Java_net_nanami_cubej1mqtt_CubeDiscovery_nativeDeviceLost(JNIEnv *, jclass, jlong session, jstring name)
 {
-    const QString qHost = jstringToQString(host);
-    dispatchToQtThread([session, qHost, port]() {
+    const QString qName = jstringToQString(name);
+    dispatchToQtThread([session, qName]() {
         if (g_deviceDiscovery) {
-            g_deviceDiscovery->onDeviceLost(session, qHost, int(port));
+            g_deviceDiscovery->onDeviceLost(session, qName);
         }
     });
 }
@@ -163,13 +163,13 @@ void DeviceDiscovery::onDeviceFound(qint64 session, const QString &name, const Q
     addOrUpdateDevice(name, host, port);
 }
 
-void DeviceDiscovery::onDeviceLost(qint64 session, const QString &host, int port)
+void DeviceDiscovery::onDeviceLost(qint64 session, const QString &name)
 {
     if (session != m_session) {
         return;
     }
-    appendDebugMessage(QStringLiteral("Lost %1:%2").arg(host).arg(port));
-    removeDevice(host, port);
+    appendDebugMessage(QStringLiteral("Lost %1").arg(name));
+    removeDevice(name);
 }
 
 void DeviceDiscovery::onDebugMessage(const QString &message)
@@ -230,12 +230,11 @@ void DeviceDiscovery::addOrUpdateDevice(const QString &name, const QString &host
     emit devicesChanged();
 }
 
-void DeviceDiscovery::removeDevice(const QString &host, int port)
+void DeviceDiscovery::removeDevice(const QString &name)
 {
     for (int i = 0; i < m_devices.size(); ++i) {
         const QVariantMap existing = m_devices.at(i).toMap();
-        if (existing.value(QStringLiteral("host")).toString() == host
-            && existing.value(QStringLiteral("port")).toInt() == port) {
+        if (existing.value(QStringLiteral("name")).toString() == name) {
             m_devices.removeAt(i);
             emit devicesChanged();
             break;
