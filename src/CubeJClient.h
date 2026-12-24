@@ -55,11 +55,13 @@ private:
     QNetworkRequest makeRequest(const QString &path) const;
     void setBusy(bool busy);
     void setLastError(const QString &message);
+    bool discardStaleReply(QNetworkReply *reply, quint64 revision);
     void handleJsonReply(QNetworkReply *reply, const char *signalName);
     void handleTextReply(QNetworkReply *reply, const QString &name);
     static QByteArray formEncode(const QVariantMap &values);
 
     QNetworkAccessManager m_network;
+    quint64 m_endpointRevision = 0;
     QString m_host = QStringLiteral("cubej1.local");
     int m_port = 8080;
     QString m_user = QStringLiteral("admin");

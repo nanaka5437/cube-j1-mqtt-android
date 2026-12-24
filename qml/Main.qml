@@ -26,7 +26,7 @@ ApplicationWindow {
 
     property var status: ({})
     property var values: ({})
-    property var config: ({})
+    property var config: null
     property var powerSamples: []
     property var currentRSamples: []
     property var currentTSamples: []
@@ -44,14 +44,14 @@ ApplicationWindow {
     property color errorColor: themeController.dark ? "#ff8a9a" : "crimson"
 
     function textValue(key, fallback) {
-        var value = root.config[key]
+        var value = root.config ? root.config[key] : undefined
         if (value === undefined || value === null)
             return fallback || ""
         return String(value)
     }
 
     function numberValue(key, fallback) {
-        var value = Number(root.config[key])
+        var value = root.config ? Number(root.config[key]) : NaN
         return isNaN(value) ? fallback : value
     }
 
@@ -113,6 +113,8 @@ ApplicationWindow {
     }
 
     function saveConfigFromFields() {
+        if (!root.config)
+            return
         cubeClient.saveConfig({
             "br_id": brIdField.text,
             "br_pwd": brPwdField.text,
@@ -153,6 +155,19 @@ ApplicationWindow {
                 root.currentRSamples = root.pushSample(root.currentRSamples, Number(root.values.current_r_a))
             if (root.values.current_t_a !== undefined)
                 root.currentTSamples = root.pushSample(root.currentTSamples, Number(root.values.current_t_a))
+            powerChart.requestPaint()
+        }
+
+        function onEndpointChanged() {
+            root.config = null
+            root.message = ""
+            root.status = {}
+            root.values = {}
+            root.powerSamples = []
+            root.currentRSamples = []
+            root.currentTSamples = []
+            root.logName = ""
+            root.logText = ""
             powerChart.requestPaint()
         }
 
@@ -639,7 +654,10 @@ ApplicationWindow {
                         }
 
                         Button {
+                            id: saveConfigButton
                             text: "Save"
+                            enabled: !!root.config
+                            opacity: enabled ? 1 : 0.4
                             onClicked: root.saveConfigFromFields()
                         }
 
@@ -650,7 +668,16 @@ ApplicationWindow {
                         }
                     }
 
+                    Label {
+                        visible: !root.config
+                        text: "Load Config for this device before editing or saving."
+                        wrapMode: Text.Wrap
+                        Layout.fillWidth: true
+                    }
+
                     ColumnLayout {
+                        enabled: !!root.config
+                        opacity: enabled ? 1 : 0.4
                         Layout.fillWidth: true
                         spacing: 2
 
