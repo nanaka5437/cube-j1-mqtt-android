@@ -43,6 +43,14 @@ ApplicationWindow {
     property color successColor: themeController.dark ? "#7bd88f" : "#2d6a4f"
     property color errorColor: themeController.dark ? "#ff8a9a" : "crimson"
 
+    // Typed input without digit grouping: ports are not practical to reach with +/- alone.
+    component NumberField: SpinBox {
+        editable: true
+        inputMethodHints: Qt.ImhDigitsOnly
+        textFromValue: function(value) { return String(value) }
+        valueFromText: function(text) { return Number(text) }
+    }
+
     function textValue(key, fallback) {
         var value = root.config ? root.config[key] : undefined
         if (value === undefined || value === null)
@@ -555,7 +563,7 @@ ApplicationWindow {
                             }
                         }
 
-                        SpinBox {
+                        NumberField {
                             from: 1
                             to: 65535
                             value: cubeClient.port
@@ -680,7 +688,7 @@ ApplicationWindow {
                         Label { text: "MQTT Host"; font.pixelSize: 12; color: palette.placeholderText }
                         TextField { id: mqttHostField; text: root.textValue("mqtt_host"); Layout.fillWidth: true }
                         Label { text: "MQTT Port"; font.pixelSize: 12; color: palette.placeholderText }
-                        SpinBox { id: mqttPortField; from: 1; to: 65535; value: root.numberValue("mqtt_port", 1883); Layout.fillWidth: true }
+                        NumberField { id: mqttPortField; from: 1; to: 65535; value: root.numberValue("mqtt_port", 1883); Layout.fillWidth: true }
                         Label { text: "MQTT User"; font.pixelSize: 12; color: palette.placeholderText }
                         TextField { id: mqttUserField; text: root.textValue("mqtt_user"); Layout.fillWidth: true }
                         Label { text: "MQTT Password"; font.pixelSize: 12; color: palette.placeholderText }
@@ -690,9 +698,9 @@ ApplicationWindow {
                         Label { text: "Serial Port"; font.pixelSize: 12; color: palette.placeholderText }
                         TextField { id: serialPortField; text: root.textValue("serial_port", "/dev/ttyS1"); Layout.fillWidth: true }
                         Label { text: "Poll Interval"; font.pixelSize: 12; color: palette.placeholderText }
-                        SpinBox { id: pollIntervalField; from: 1; to: 3600; value: root.numberValue("poll_interval", 60); Layout.fillWidth: true }
+                        NumberField { id: pollIntervalField; from: 1; to: 3600; value: root.numberValue("poll_interval", 60); Layout.fillWidth: true }
                         Label { text: "Web Port"; font.pixelSize: 12; color: palette.placeholderText }
-                        SpinBox { id: webPortField; from: 1; to: 65535; value: root.numberValue("web_port", 8080); Layout.fillWidth: true }
+                        NumberField { id: webPortField; from: 1; to: 65535; value: root.numberValue("web_port", 8080); Layout.fillWidth: true }
                         Label { text: "Web User"; font.pixelSize: 12; color: palette.placeholderText }
                         TextField { id: webUserField; text: root.textValue("web_user", "admin"); Layout.fillWidth: true }
                         Label { text: "Web Password"; font.pixelSize: 12; color: palette.placeholderText }
