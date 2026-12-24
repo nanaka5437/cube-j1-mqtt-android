@@ -39,7 +39,7 @@ jobs:
         uses: jurplel/install-qt-action@v4
         with:
           version: ${{ env.QT_VERSION }}
-          host: linux
+          host: all_os   # Qt 6.7+ for Android is published under all_os, not linux
           target: android
           arch: android_arm64_v8a
           dir: '${{ github.workspace }}/qt-android'
@@ -107,7 +107,8 @@ jobs:
             exit 1
           fi
           mkdir -p dist
-          cp "$apk" "dist/CubeJ1MqttAndroid-${{ github.ref_name }}.apk"
+          # Branch names may contain slashes when started by workflow_dispatch.
+          cp "$apk" "dist/CubeJ1MqttAndroid-${GITHUB_REF_NAME//\//-}.apk"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
