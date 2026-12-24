@@ -5,6 +5,7 @@
 #include <QQmlApplicationEngine>
 #include <QNetworkProxy>
 #include <QQmlContext>
+#include <QQmlExpression>
 #include <QQuickStyle>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -47,7 +48,17 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(field, "remove", Q_ARG(int, 0), Q_ARG(int, 15)));
         QVERIFY(QMetaObject::invokeMethod(field, "insert", Q_ARG(int, 0), Q_ARG(QString, "edited")));
         QCOMPARE(field->property("text").toString(), "edited");
+        const auto shown = [&] {
+            return QQmlExpression(context, root, "JSON.stringify([status, values, powerSamples,"
+                                  "currentRSamples, currentTSamples, logName, logText])").evaluate().toString();
+        };
+        const QString nothingShown = "[{},{},[],[],[],\"\",\"\"]";
+        client.statusReceived({{"last_values", QVariantMap{{"power_w", 500}, {"current_r_a", 3}, {"current_t_a", 2}}}});
+        client.logReceived("serial.log", "old device");
+        const QString before = shown();
+        QVERIFY2(before.contains("[500],[3],[2],\"serial.log\",\"old device\""), qPrintable(before));
         client.setHost("localhost");
+        QCOMPARE(shown(), nothingShown);
         QCOMPARE(field->property("text").toString(), "");
         QCOMPARE(root->property("message").toString(), "");
         QVERIFY(!save->property("enabled").toBool());

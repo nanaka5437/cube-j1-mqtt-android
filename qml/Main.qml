@@ -161,6 +161,14 @@ ApplicationWindow {
         function onEndpointChanged() {
             root.config = null
             root.message = ""
+            root.status = {}
+            root.values = {}
+            root.powerSamples = []
+            root.currentRSamples = []
+            root.currentTSamples = []
+            root.logName = ""
+            root.logText = ""
+            powerChart.requestPaint()
         }
 
         function onConfigReceived(c) {
