@@ -23,20 +23,20 @@ public final class CubeDiscovery {
     private CubeDiscovery() {
     }
 
-    public static synchronized void startDiscovery(Context context) {
+    public static synchronized void startDiscovery(Context context, final long session) {
         stopDiscovery();
         log("Starting discovery for " + SERVICE_TYPE);
 
         if (context == null) {
             log("Qt context is null");
-            nativeSetScanning(false);
+            nativeSetScanning(session, false);
             return;
         }
 
         nsdManager = (NsdManager) context.getSystemService(Context.NSD_SERVICE);
         if (nsdManager == null) {
             log("NsdManager is unavailable");
-            nativeSetScanning(false);
+            nativeSetScanning(session, false);
             return;
         }
 
@@ -52,25 +52,25 @@ public final class CubeDiscovery {
             @Override
             public void onStartDiscoveryFailed(String serviceType, int errorCode) {
                 log("onStartDiscoveryFailed type=" + serviceType + " code=" + errorCode);
-                nativeSetScanning(false);
+                nativeSetScanning(session, false);
             }
 
             @Override
             public void onStopDiscoveryFailed(String serviceType, int errorCode) {
                 log("onStopDiscoveryFailed type=" + serviceType + " code=" + errorCode);
-                nativeSetScanning(false);
+                nativeSetScanning(session, false);
             }
 
             @Override
             public void onDiscoveryStarted(String serviceType) {
                 log("onDiscoveryStarted type=" + serviceType);
-                nativeSetScanning(true);
+                nativeSetScanning(session, true);
             }
 
             @Override
             public void onDiscoveryStopped(String serviceType) {
                 log("onDiscoveryStopped type=" + serviceType);
-                nativeSetScanning(false);
+                nativeSetScanning(session, false);
             }
 
             @Override
@@ -81,7 +81,7 @@ public final class CubeDiscovery {
                     log("Ignoring unmatched service type");
                     return;
                 }
-                resolve(serviceInfo);
+                resolve(this, session, serviceInfo);
             }
 
             @Override
@@ -89,7 +89,7 @@ public final class CubeDiscovery {
                 log("onServiceLost name=" + serviceInfo.getServiceName()
                         + " type=" + serviceInfo.getServiceType());
                 String host = serviceInfo.getHost() != null ? serviceInfo.getHost().getHostAddress() : "";
-                nativeDeviceLost(host, serviceInfo.getPort());
+                nativeDeviceLost(session, host, serviceInfo.getPort());
             }
         };
 
@@ -111,12 +111,11 @@ public final class CubeDiscovery {
         discoveryListener = null;
         nsdManager = null;
         releaseMulticastLock();
-        nativeSetScanning(false);
     }
 
-    private static synchronized void resolve(final NsdServiceInfo serviceInfo) {
-        if (nsdManager == null) {
-            log("resolve skipped because NsdManager is null");
+    private static synchronized void resolve(NsdManager.DiscoveryListener owner, long session,
+                                             NsdServiceInfo serviceInfo) {
+        if (owner != discoveryListener || nsdManager == null) {
             return;
         }
 
@@ -132,12 +131,18 @@ public final class CubeDiscovery {
                 log("onResolveFailed name=" + serviceInfo.getServiceName()
                         + " type=" + serviceInfo.getServiceType()
                         + " code=" + errorCode);
-                pendingResolves.remove(key);
+                synchronized (CubeDiscovery.class) {
+                    pendingResolves.remove(key, this);
+                }
             }
 
             @Override
             public void onServiceResolved(NsdServiceInfo resolved) {
-                pendingResolves.remove(key);
+                synchronized (CubeDiscovery.class) {
+                    if (!pendingResolves.remove(key, this)) {
+                        return;
+                    }
+                }
                 InetAddress host = resolved.getHost();
                 if (host == null) {
                     log("Resolved service has no host");
@@ -163,7 +168,7 @@ public final class CubeDiscovery {
 
                 log("onServiceResolved name=" + resolved.getServiceName()
                         + " host=" + address + " port=" + resolved.getPort());
-                nativeDeviceFound(resolved.getServiceName(), address, resolved.getPort());
+                nativeDeviceFound(session, resolved.getServiceName(), address, resolved.getPort());
             }
         };
 
@@ -195,8 +200,8 @@ public final class CubeDiscovery {
         nativeDebugMessage(message);
     }
 
-    private static native void nativeSetScanning(boolean scanning);
-    private static native void nativeDeviceFound(String name, String host, int port);
-    private static native void nativeDeviceLost(String host, int port);
+    private static native void nativeSetScanning(long session, boolean scanning);
+    private static native void nativeDeviceFound(long session, String name, String host, int port);
+    private static native void nativeDeviceLost(long session, String host, int port);
     private static native void nativeDebugMessage(String message);
 }

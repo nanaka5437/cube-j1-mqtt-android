@@ -42,34 +42,34 @@ void dispatchToQtThread(const std::function<void()> &fn)
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_net_nanami_cubej1mqtt_CubeDiscovery_nativeSetScanning(JNIEnv *, jclass, jboolean scanning)
+Java_net_nanami_cubej1mqtt_CubeDiscovery_nativeSetScanning(JNIEnv *, jclass, jlong session, jboolean scanning)
 {
-    dispatchToQtThread([scanning]() {
+    dispatchToQtThread([session, scanning]() {
         if (g_deviceDiscovery) {
-            g_deviceDiscovery->onScanningChanged(bool(scanning));
+            g_deviceDiscovery->onScanningChanged(session, bool(scanning));
         }
     });
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_net_nanami_cubej1mqtt_CubeDiscovery_nativeDeviceFound(JNIEnv *, jclass, jstring name, jstring host, jint port)
+Java_net_nanami_cubej1mqtt_CubeDiscovery_nativeDeviceFound(JNIEnv *, jclass, jlong session, jstring name, jstring host, jint port)
 {
     const QString qName = jstringToQString(name);
     const QString qHost = jstringToQString(host);
-    dispatchToQtThread([qName, qHost, port]() {
+    dispatchToQtThread([session, qName, qHost, port]() {
         if (g_deviceDiscovery) {
-            g_deviceDiscovery->onDeviceFound(qName, qHost, int(port));
+            g_deviceDiscovery->onDeviceFound(session, qName, qHost, int(port));
         }
     });
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_net_nanami_cubej1mqtt_CubeDiscovery_nativeDeviceLost(JNIEnv *, jclass, jstring host, jint port)
+Java_net_nanami_cubej1mqtt_CubeDiscovery_nativeDeviceLost(JNIEnv *, jclass, jlong session, jstring host, jint port)
 {
     const QString qHost = jstringToQString(host);
-    dispatchToQtThread([qHost, port]() {
+    dispatchToQtThread([session, qHost, port]() {
         if (g_deviceDiscovery) {
-            g_deviceDiscovery->onDeviceLost(qHost, int(port));
+            g_deviceDiscovery->onDeviceLost(session, qHost, int(port));
         }
     });
 }
@@ -104,6 +104,7 @@ QString DeviceDiscovery::debugLog() const { return m_debugLines.join(QLatin1Char
 void DeviceDiscovery::start()
 {
     appendDebugMessage(QStringLiteral("Start requested"));
+    ++m_session;
     clearDevices();
 
 #ifdef Q_OS_ANDROID
@@ -112,8 +113,8 @@ void DeviceDiscovery::start()
     QJniObject::callStaticMethod<void>(
         "net/nanami/cubej1mqtt/CubeDiscovery",
         "startDiscovery",
-        "(Landroid/content/Context;)V",
-        context.object<jobject>());
+        "(Landroid/content/Context;J)V",
+        context.object<jobject>(), jlong(m_session));
 #else
     appendDebugMessage(QStringLiteral("Desktop stub discovery returned cubej1.local:8080"));
     setScanning(true);
@@ -124,6 +125,7 @@ void DeviceDiscovery::start()
 
 void DeviceDiscovery::stop()
 {
+    ++m_session;
     appendDebugMessage(QStringLiteral("Stop requested"));
 #ifdef Q_OS_ANDROID
     QJniObject::callStaticMethod<void>(
@@ -143,20 +145,29 @@ void DeviceDiscovery::clearDebugLog()
     emit debugLogChanged();
 }
 
-void DeviceDiscovery::onScanningChanged(bool scanning)
+void DeviceDiscovery::onScanningChanged(qint64 session, bool scanning)
 {
+    if (session != m_session) {
+        return;
+    }
     appendDebugMessage(QStringLiteral("Scanning %1").arg(scanning ? QStringLiteral("started") : QStringLiteral("stopped")));
     setScanning(scanning);
 }
 
-void DeviceDiscovery::onDeviceFound(const QString &name, const QString &host, int port)
+void DeviceDiscovery::onDeviceFound(qint64 session, const QString &name, const QString &host, int port)
 {
+    if (session != m_session) {
+        return;
+    }
     appendDebugMessage(QStringLiteral("Found %1 at %2:%3").arg(name, host).arg(port));
     addOrUpdateDevice(name, host, port);
 }
 
-void DeviceDiscovery::onDeviceLost(const QString &host, int port)
+void DeviceDiscovery::onDeviceLost(qint64 session, const QString &host, int port)
 {
+    if (session != m_session) {
+        return;
+    }
     appendDebugMessage(QStringLiteral("Lost %1:%2").arg(host).arg(port));
     removeDevice(host, port);
 }
