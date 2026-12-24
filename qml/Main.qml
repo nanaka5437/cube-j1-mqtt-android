@@ -33,6 +33,7 @@ ApplicationWindow {
     property string logText: ""
     property string logName: ""
     property string message: ""
+    property bool messageIsError: false
     property bool autoRefresh: true
     property bool showSettings: false
     property bool autoConnectDone: false
@@ -112,6 +113,11 @@ ApplicationWindow {
         ctx.stroke()
     }
 
+    function showMessage(text, isError) {
+        root.message = text
+        root.messageIsError = isError
+    }
+
     function saveConfigFromFields() {
         cubeClient.saveConfig({
             "br_id": brIdField.text,
@@ -158,18 +164,24 @@ ApplicationWindow {
 
         function onConfigReceived(c) {
             root.config = c
-            root.message = "Config loaded"
+            root.showMessage("Config loaded", false)
         }
 
         function onLogReceived(name, text) {
             root.logName = name
             root.logText = text
+            if (root.messageIsError)
+                root.showMessage("", false)
         }
 
         function onCommandSucceeded(command) {
-            root.message = command + " accepted"
+            root.showMessage(command + " accepted", false)
             if (command === "save")
                 cubeClient.fetchConfig()
+        }
+
+        function onCommandFailed(command, error) {
+            root.showMessage(command + " failed: " + error, true)
         }
     }
 
@@ -508,7 +520,7 @@ ApplicationWindow {
         Label {
             visible: root.message.length > 0
             text: root.message
-            color: root.successColor
+            color: root.messageIsError ? root.errorColor : root.successColor
             wrapMode: Text.Wrap
             Layout.fillWidth: true
         }

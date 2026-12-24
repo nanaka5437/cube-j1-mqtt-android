@@ -50,12 +50,14 @@ signals:
     void configReceived(const QVariantMap &config);
     void logReceived(const QString &name, const QString &text);
     void commandSucceeded(const QString &command);
+    void commandFailed(const QString &command, const QString &error);
 
 private:
     QNetworkRequest makeRequest(const QString &path) const;
     void setBusy(bool busy);
     void setLastError(const QString &message);
     void handleJsonReply(QNetworkReply *reply, const char *signalName);
+    void failCommand(const QString &command, const QString &error);
     void handleTextReply(QNetworkReply *reply, const QString &name);
     static QByteArray formEncode(const QVariantMap &values);
 
