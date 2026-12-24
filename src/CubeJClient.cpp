@@ -15,10 +15,12 @@ QString CubeJClient::host() const { return m_host; }
 
 void CubeJClient::setHost(const QString &host)
 {
-    if (m_host == host) {
+    const QString normalized = host.trimmed();
+    if (m_host == normalized) {
         return;
     }
-    m_host = host.trimmed();
+    m_host = normalized;
+    ++m_endpointRevision;
     emit endpointChanged();
 }
 
@@ -30,6 +32,7 @@ void CubeJClient::setPort(int port)
         return;
     }
     m_port = port;
+    ++m_endpointRevision;
     emit endpointChanged();
 }
 
@@ -72,7 +75,12 @@ void CubeJClient::fetchConfig()
 {
     setBusy(true);
     QNetworkReply *reply = m_network.get(makeRequest(QStringLiteral("/config.json")));
-    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, revision = m_endpointRevision]() {
+        if (revision != m_endpointRevision) {
+            reply->deleteLater();
+            setBusy(false);
+            return;
+        }
         handleJsonReply(reply, SIGNAL(configReceived(QVariantMap)));
     });
 }
@@ -121,7 +129,12 @@ void CubeJClient::saveConfig(const QVariantMap &config)
     QNetworkRequest request = makeRequest(QStringLiteral("/save"));
     request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/x-www-form-urlencoded"));
     QNetworkReply *reply = m_network.post(request, formEncode(config));
-    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, revision = m_endpointRevision]() {
+        if (revision != m_endpointRevision) {
+            reply->deleteLater();
+            setBusy(false);
+            return;
+        }
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const bool ok = reply->error() == QNetworkReply::NoError && status >= 200 && status < 300;
         if (ok) {

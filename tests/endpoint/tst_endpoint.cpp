@@ -1,0 +1,98 @@
+#include "CubeJClient.h"
+#include "DeviceDiscovery.h"
+#include "ThemeController.h"
+
+#include <QQmlApplicationEngine>
+#include <QNetworkProxy>
+#include <QQmlContext>
+#include <QQuickStyle>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QtTest>
+
+class ConfigEndpointTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void switchingDevices()
+    {
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        // Desktop discovery automatically polls cubej1.local when Main.qml loads.
+        const auto previousProxy = QNetworkProxy::applicationProxy();
+        const auto restoreProxy = qScopeGuard([&] { QNetworkProxy::setApplicationProxy(previousProxy); });
+        QNetworkProxy::setApplicationProxy({QNetworkProxy::HttpProxy, "127.0.0.1", server.serverPort()});
+        CubeJClient client;
+        DeviceDiscovery discovery;
+        ThemeController theme;
+        QQuickStyle::setStyle("Basic");
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("cubeClient", &client);
+        engine.rootContext()->setContextProperty("deviceDiscovery", &discovery);
+        engine.rootContext()->setContextProperty("themeController", &theme);
+        engine.load(QUrl::fromLocalFile(QFINDTESTDATA("../../qml/Main.qml")));
+        QCOMPARE(engine.rootObjects().size(), 1);
+        auto *root = engine.rootObjects().first();
+        root->setProperty("autoRefresh", false);
+        auto *context = QQmlEngine::contextForObject(root);
+        auto *field = context->objectForName("mqttHostField");
+        QVERIFY(field);
+        auto *save = context->objectForName("saveConfigButton");
+        QVERIFY(save);
+        QVERIFY(!save->property("enabled").toBool());
+        client.configReceived({{"mqtt_host", "private.example"}});
+        QVERIFY(save->property("enabled").toBool());
+        QCOMPARE(field->property("text").toString(), "private.example");
+        QVERIFY(QMetaObject::invokeMethod(field, "remove", Q_ARG(int, 0), Q_ARG(int, 15)));
+        QVERIFY(QMetaObject::invokeMethod(field, "insert", Q_ARG(int, 0), Q_ARG(QString, "edited")));
+        QCOMPARE(field->property("text").toString(), "edited");
+        client.setHost("localhost");
+        QCOMPARE(field->property("text").toString(), "");
+        QCOMPARE(root->property("message").toString(), "");
+        QVERIFY(!save->property("enabled").toBool());
+        client.configReceived({{"mqtt_host", "second.example"}});
+        QCOMPARE(field->property("text").toString(), "second.example");
+        QVERIFY(save->property("enabled").toBool());
+        client.setPort(client.port() == 8080 ? 8081 : 8080);
+        QVERIFY(!save->property("enabled").toBool());
+        QCOMPARE(field->property("text").toString(), "");
+    }
+
+    void lateReply_data()
+    {
+        QTest::addColumn<bool>("save");
+        QTest::newRow("load") << false;
+        QTest::newRow("save") << true;
+    }
+
+    void lateReply()
+    {
+        QFETCH(bool, save);
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        CubeJClient client;
+        client.setHost("127.0.0.1");
+        client.setPort(server.serverPort());
+        QSignalSpy configs(&client, &CubeJClient::configReceived);
+        QSignalSpy commands(&client, &CubeJClient::commandSucceeded);
+        if (save)
+            client.saveConfig({{"mqtt_host", "private.example"}});
+        else
+            client.fetchConfig();
+        QTRY_VERIFY(server.hasPendingConnections());
+        auto *socket = server.nextPendingConnection();
+        QTRY_VERIFY(socket->canReadLine());
+        client.setPort(server.serverPort() == 8080 ? 8081 : 8080);
+        client.setPort(server.serverPort());
+        socket->write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"mqtt_host\":\"old\"}");
+        socket->disconnectFromHost();
+        QTRY_VERIFY(!client.busy());
+        QCOMPARE(client.lastError(), "");
+        QCOMPARE(configs.count(), 0);
+        QCOMPARE(commands.count(), 0);
+    }
+};
+
+QTEST_MAIN(ConfigEndpointTest)
+#include "tst_endpoint.moc"

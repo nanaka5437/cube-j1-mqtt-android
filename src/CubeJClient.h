@@ -60,6 +60,7 @@ private:
     static QByteArray formEncode(const QVariantMap &values);
 
     QNetworkAccessManager m_network;
+    quint64 m_endpointRevision = 0;
     QString m_host = QStringLiteral("cubej1.local");
     int m_port = 8080;
     QString m_user = QStringLiteral("admin");
