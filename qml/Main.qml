@@ -657,6 +657,7 @@ ApplicationWindow {
                             id: saveConfigButton
                             text: "Save"
                             enabled: !!root.config
+                            opacity: enabled ? 1 : 0.4
                             onClicked: root.saveConfigFromFields()
                         }
 
@@ -676,6 +677,7 @@ ApplicationWindow {
 
                     ColumnLayout {
                         enabled: !!root.config
+                        opacity: enabled ? 1 : 0.4
                         Layout.fillWidth: true
                         spacing: 2
 

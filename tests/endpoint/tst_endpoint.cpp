@@ -42,8 +42,13 @@ private slots:
         auto *save = context->objectForName("saveConfigButton");
         QVERIFY(save);
         QVERIFY(!save->property("enabled").toBool());
+        auto *fields = field->parent();
+        QVERIFY(save->property("opacity").toReal() < 1);
+        QVERIFY(fields->property("opacity").toReal() < 1);
         client.configReceived({{"mqtt_host", "private.example"}});
         QVERIFY(save->property("enabled").toBool());
+        QCOMPARE(save->property("opacity").toReal(), 1.0);
+        QCOMPARE(fields->property("opacity").toReal(), 1.0);
         QCOMPARE(field->property("text").toString(), "private.example");
         QVERIFY(QMetaObject::invokeMethod(field, "remove", Q_ARG(int, 0), Q_ARG(int, 15)));
         QVERIFY(QMetaObject::invokeMethod(field, "insert", Q_ARG(int, 0), Q_ARG(QString, "edited")));
