@@ -22,6 +22,7 @@ ApplicationWindow {
     palette.mid: themeController.dark ? "#566170" : "#c9ced6"
     palette.dark: themeController.dark ? "#111317" : "#7a8491"
     palette.light: themeController.dark ? "#3a414c" : "#ffffff"
+    palette.brightText: themeController.dark ? "#a8b1bd" : "#15171a"
     palette.placeholderText: themeController.dark ? "#a8b1bd" : "#687180"
 
     property var status: ({})
@@ -71,6 +72,12 @@ ApplicationWindow {
         if (isNaN(num))
             return "-"
         return (Math.floor(num * 1000) / 1000).toFixed(3)
+    }
+
+    component SettingsTab: TabButton {
+        font.pixelSize: 12
+        leftPadding: 2
+        rightPadding: 2
     }
 
     function pushSample(samples, value) {
@@ -259,6 +266,7 @@ ApplicationWindow {
             BusyIndicator {
                 visible: !root.showSettings && (cubeClient.busy || deviceDiscovery.scanning)
                 running: visible
+                palette.dark: root.palette.text
                 implicitWidth: 24
                 implicitHeight: 24
             }
@@ -544,10 +552,10 @@ ApplicationWindow {
             id: tabs
             Layout.fillWidth: true
 
-            TabButton { text: "Connection" }
-            TabButton { text: "Config" }
-            TabButton { text: "Logs" }
-            TabButton { text: "Maintenance" }
+            SettingsTab { text: "Connection" }
+            SettingsTab { text: "Config" }
+            SettingsTab { text: "Logs" }
+            SettingsTab { text: "Maintenance" }
         }
 
         StackLayout {
@@ -631,6 +639,7 @@ ApplicationWindow {
 
                         BusyIndicator {
                             running: cubeClient.busy
+                            palette.dark: root.palette.text
                             visible: cubeClient.busy
                             implicitWidth: 28
                             implicitHeight: 28
@@ -838,6 +847,7 @@ ApplicationWindow {
 
                             ComboBox {
                                 id: themeModeBox
+                                palette.dark: root.palette.text
                                 textRole: "label"
                                 valueRole: "value"
                                 Layout.fillWidth: true
