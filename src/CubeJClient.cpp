@@ -122,7 +122,7 @@ void CubeJClient::reboot()
             emit commandSucceeded(QStringLiteral("reboot"));
         } else {
             const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-            setLastError(QStringLiteral("HTTP %1: %2").arg(status).arg(reply->errorString()));
+            failCommand(QStringLiteral("reboot"), QStringLiteral("HTTP %1: %2").arg(status).arg(reply->errorString()));
         }
         reply->deleteLater();
         setBusy(false);
@@ -145,7 +145,7 @@ void CubeJClient::saveConfig(const QVariantMap &config)
             emit commandSucceeded(QStringLiteral("save"));
         } else {
             const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-            setLastError(QStringLiteral("HTTP %1: %2").arg(status).arg(reply->errorString()));
+            failCommand(QStringLiteral("save"), QStringLiteral("HTTP %1: %2").arg(status).arg(reply->errorString()));
         }
         reply->deleteLater();
         setBusy(false);
@@ -201,10 +201,13 @@ bool CubeJClient::discardStaleReply(QNetworkReply *reply, quint64 revision)
 
 void CubeJClient::handleJsonReply(QNetworkReply *reply, const char *signalName)
 {
+    // Status is polled in the background, so only a config load counts as a command.
+    const bool isStatus = qstrcmp(signalName, SIGNAL(statusReceived(QVariantMap))) == 0;
+    const QString command = isStatus ? QString() : QStringLiteral("config load");
     const QByteArray body = reply->readAll();
     if (reply->error() != QNetworkReply::NoError) {
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        setLastError(QStringLiteral("HTTP %1: %2").arg(status).arg(reply->errorString()));
+        failCommand(command, QStringLiteral("HTTP %1: %2").arg(status).arg(reply->errorString()));
         reply->deleteLater();
         setBusy(false);
         return;
@@ -212,7 +215,7 @@ void CubeJClient::handleJsonReply(QNetworkReply *reply, const char *signalName)
 
     const QJsonDocument doc = QJsonDocument::fromJson(body);
     if (!doc.isObject()) {
-        setLastError(QStringLiteral("Invalid JSON response"));
+        failCommand(command, QStringLiteral("Invalid JSON response"));
         reply->deleteLater();
         setBusy(false);
         return;
@@ -220,7 +223,7 @@ void CubeJClient::handleJsonReply(QNetworkReply *reply, const char *signalName)
 
     setLastError(QString());
     const QVariantMap map = doc.object().toVariantMap();
-    if (qstrcmp(signalName, SIGNAL(statusReceived(QVariantMap))) == 0) {
+    if (isStatus) {
         emit statusReceived(map);
     } else {
         emit configReceived(map);
@@ -229,12 +232,20 @@ void CubeJClient::handleJsonReply(QNetworkReply *reply, const char *signalName)
     setBusy(false);
 }
 
+void CubeJClient::failCommand(const QString &command, const QString &error)
+{
+    setLastError(error);
+    if (!command.isEmpty()) {
+        emit commandFailed(command, error);
+    }
+}
+
 void CubeJClient::handleTextReply(QNetworkReply *reply, const QString &name)
 {
     const QByteArray body = reply->readAll();
     if (reply->error() != QNetworkReply::NoError) {
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        setLastError(QStringLiteral("HTTP %1: %2").arg(status).arg(reply->errorString()));
+        failCommand(name, QStringLiteral("HTTP %1: %2").arg(status).arg(reply->errorString()));
     } else {
         setLastError(QString());
         emit logReceived(name, QString::fromUtf8(body));
