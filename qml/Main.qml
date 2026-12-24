@@ -37,6 +37,8 @@ ApplicationWindow {
     property bool messageIsError: false
     property bool autoRefresh: true
     property bool showSettings: false
+    // While enabled, the first flick on a text area selects instead of scrolling.
+    readonly property bool selectLogText: Qt.platform.os !== "android"
     property bool autoConnectDone: false
     property color panelColor: themeController.dark ? "#20242a" : "#ffffff"
     property color chartBackground: themeController.dark ? "#242932" : "#fafafa"
@@ -751,13 +753,19 @@ ApplicationWindow {
                     }
                 }
 
-                TextArea {
-                    text: root.logText
-                    readOnly: true
-                    wrapMode: TextArea.NoWrap
+                ScrollView {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    font.family: "monospace"
+
+                    TextArea {
+                        text: root.logText
+                        readOnly: true
+                        selectByMouse: root.selectLogText
+                        wrapMode: TextArea.NoWrap
+                        font.family: "monospace"
+                        // Show the newest entry, at the start of its line.
+                        onTextChanged: cursorPosition = text.lastIndexOf("\n", length - 2) + 1
+                    }
                 }
             }
 
@@ -822,14 +830,19 @@ ApplicationWindow {
                                 }
                             }
 
-                            TextArea {
-                                text: deviceDiscovery.debugLog
-                                readOnly: true
-                                wrapMode: TextArea.WrapAnywhere
+                            ScrollView {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 180
-                                placeholderText: "Discovery events will appear here"
-                                font.family: "monospace"
+
+                                TextArea {
+                                    text: deviceDiscovery.debugLog
+                                    readOnly: true
+                                    selectByMouse: root.selectLogText
+                                    wrapMode: TextArea.WrapAnywhere
+                                    placeholderText: "Discovery events will appear here"
+                                    font.family: "monospace"
+                                    onTextChanged: cursorPosition = length
+                                }
                             }
                         }
                     }
