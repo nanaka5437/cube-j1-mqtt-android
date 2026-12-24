@@ -133,13 +133,9 @@ ApplicationWindow {
     function retryAutoDiscovery() {
         root.autoConnectDone = false
         deviceDiscovery.start()
-        discoveryTimeoutTimer.restart()
     }
 
-    Component.onCompleted: {
-        deviceDiscovery.start()
-        discoveryTimeoutTimer.start()
-    }
+    Component.onCompleted: deviceDiscovery.start()
 
     Connections {
         target: cubeClient
@@ -190,7 +186,6 @@ ApplicationWindow {
                 return
             var device = deviceDiscovery.devices[0]
             root.autoConnectDone = true
-            discoveryTimeoutTimer.stop()
             deviceDiscovery.stop()
             cubeClient.host = device.host
             cubeClient.port = device.port
@@ -199,12 +194,9 @@ ApplicationWindow {
     }
 
     Timer {
-        id: discoveryTimeoutTimer
         interval: 8000
-        onTriggered: {
-            if (!root.autoConnectDone)
-                deviceDiscovery.stop()
-        }
+        running: deviceDiscovery.scanning
+        onTriggered: deviceDiscovery.stop()
     }
 
     Timer {
@@ -295,7 +287,7 @@ ApplicationWindow {
                 wrapMode: Text.Wrap
                 color: palette.placeholderText
                 text: {
-                    if (deviceDiscovery.scanning)
+                    if (deviceDiscovery.scanning && !root.autoConnectDone)
                         return "Searching for Cube J1..."
                     if (!root.autoConnectDone)
                         return "Cube J1 not found on the network"
