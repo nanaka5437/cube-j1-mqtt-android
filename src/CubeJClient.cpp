@@ -59,7 +59,7 @@ void CubeJClient::setPassword(const QString &password)
 
 QString CubeJClient::lastError() const { return m_lastError; }
 
-bool CubeJClient::busy() const { return m_busy; }
+bool CubeJClient::busy() const { return m_activeRequests > 0; }
 
 void CubeJClient::fetchStatus()
 {
@@ -169,13 +169,15 @@ QNetworkRequest CubeJClient::makeRequest(const QString &path) const
     return request;
 }
 
-void CubeJClient::setBusy(bool busy)
+void CubeJClient::setBusy(bool starting)
 {
-    if (m_busy == busy) {
-        return;
+    // A completion handler may start another request before this one ends.
+    Q_ASSERT(starting || m_activeRequests > 0);
+    const bool wasBusy = busy();
+    m_activeRequests += starting ? 1 : -1;
+    if (wasBusy != busy()) {
+        emit busyChanged();
     }
-    m_busy = busy;
-    emit busyChanged();
 }
 
 void CubeJClient::setLastError(const QString &message)

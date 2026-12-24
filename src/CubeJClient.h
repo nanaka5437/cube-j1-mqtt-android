@@ -53,7 +53,7 @@ signals:
 
 private:
     QNetworkRequest makeRequest(const QString &path) const;
-    void setBusy(bool busy);
+    void setBusy(bool starting);
     void setLastError(const QString &message);
     bool discardStaleReply(QNetworkReply *reply, quint64 revision);
     void handleJsonReply(QNetworkReply *reply, const char *signalName);
@@ -67,5 +67,5 @@ private:
     QString m_user = QStringLiteral("admin");
     QString m_password = QStringLiteral("cubej1");
     QString m_lastError;
-    bool m_busy = false;
+    int m_activeRequests = 0;
 };
