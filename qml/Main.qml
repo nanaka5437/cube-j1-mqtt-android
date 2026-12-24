@@ -10,6 +10,13 @@ ApplicationWindow {
     title: "Cube J1 MQTT"
     color: palette.window
 
+    // Android moves the app to the background when nothing accepts the Back key.
+    Shortcut {
+        sequences: ["Back"]
+        enabled: root.showSettings
+        onActivated: root.showSettings = false
+    }
+
     palette.window: themeController.dark ? "#181b20" : "#f5f6f8"
     palette.windowText: themeController.dark ? "#edf1f5" : "#15171a"
     palette.base: themeController.dark ? "#22262d" : "#ffffff"
