@@ -4,7 +4,6 @@
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QUrl>
-#include <QUrlQuery>
 
 CubeJClient::CubeJClient(QObject *parent)
     : QObject(parent)
@@ -244,9 +243,14 @@ void CubeJClient::handleTextReply(QNetworkReply *reply, const QString &name)
 
 QByteArray CubeJClient::formEncode(const QVariantMap &values)
 {
-    QUrlQuery query;
+    QByteArray body;
     for (auto it = values.cbegin(); it != values.cend(); ++it) {
-        query.addQueryItem(it.key(), it.value().toString());
+        if (!body.isEmpty()) {
+            body += '&';
+        }
+        body += QUrl::toPercentEncoding(it.key());
+        body += '=';
+        body += QUrl::toPercentEncoding(it.value().toString());
     }
-    return query.toString(QUrl::FullyEncoded).toUtf8();
+    return body;
 }
