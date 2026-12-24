@@ -23,7 +23,7 @@ public:
     qint64 session() const { return m_session; }
     void onScanningChanged(qint64 session, bool scanning);
     void onDeviceFound(qint64 session, const QString &name, const QString &host, int port);
-    void onDeviceLost(qint64 session, const QString &host, int port);
+    void onDeviceLost(qint64 session, const QString &name);
     void onDebugMessage(const QString &message);
 
 signals:
@@ -35,7 +35,7 @@ private:
     void clearDevices();
     void setScanning(bool scanning);
     void addOrUpdateDevice(const QString &name, const QString &host, int port);
-    void removeDevice(const QString &host, int port);
+    void removeDevice(const QString &name);
     void appendDebugMessage(const QString &message);
 
     qint64 m_session = 0;

@@ -88,8 +88,8 @@ public final class CubeDiscovery {
             public void onServiceLost(NsdServiceInfo serviceInfo) {
                 log("onServiceLost name=" + serviceInfo.getServiceName()
                         + " type=" + serviceInfo.getServiceType());
-                String host = serviceInfo.getHost() != null ? serviceInfo.getHost().getHostAddress() : "";
-                nativeDeviceLost(session, host, serviceInfo.getPort());
+                // Lost services are not resolved, so only the name identifies them.
+                nativeDeviceLost(session, serviceInfo.getServiceName());
             }
         };
 
@@ -202,6 +202,6 @@ public final class CubeDiscovery {
 
     private static native void nativeSetScanning(long session, boolean scanning);
     private static native void nativeDeviceFound(long session, String name, String host, int port);
-    private static native void nativeDeviceLost(long session, String host, int port);
+    private static native void nativeDeviceLost(long session, String name);
     private static native void nativeDebugMessage(String message);
 }
